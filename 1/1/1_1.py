@@ -1,10 +1,8 @@
 example = False
 input = "in.txt" if not example else "ex.txt"
 
-l = []
 with open(input) as f:
-    for line in f:
-        l.append(int(line.strip()))
+    l = [int(line.strip()) for line in f]
 
 s = list(set(l))
 counts = {}
