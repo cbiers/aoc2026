@@ -1,9 +1,7 @@
-from itertools import count
 from sys import argv
+from math import prod
 
-with open("ex.txt" if (len(argv) > 1 and argv[1] == "e") else "in.txt") as f:
-    l = [int(line.strip()) for line in f]
+with open("ex.txt" if argv[1:2] == ["e"] else "in.txt") as f:
+    l = [int(line) for line in f]
 
-s = list(set(l))
-counts = sorted([(el, l.count(el)) for el in s], key=lambda x: x[1])
-print(counts[0][0] * counts[1][0] * counts[2][0])
+print(prod(sorted(set(l), key=l.count)[:3]))
