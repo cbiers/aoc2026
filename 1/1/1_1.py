@@ -5,21 +5,11 @@ with open(input) as f:
     l = [int(line.strip()) for line in f]
 
 s = list(set(l))
-counts = {}
+counts = [[el, 0] for el in s]
 
 for el in l:
-    if el not in counts:
-        counts[el] = 0
-    counts[el] += 1
+    counts[s.index(el)][1] += 1
 
-largest = list(s)[:3]
-largest.sort(key=lambda x: counts[x])
+counts.sort(key=lambda x: x[1])
 
-for i in range(3, len(s)):
-    el = s[i]
-    if counts[el] > counts[largest[0]]:
-        largest[0] = el
-        largest.sort(key=lambda x: counts[x])
-
-print(largest)
-print(largest[0] * largest[1] * largest[2])
+print(counts[-1][0] * counts[-2][0] * counts[-3][0])
