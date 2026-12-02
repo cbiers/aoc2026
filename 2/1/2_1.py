@@ -8,7 +8,7 @@ current = "r"
 total = 0
 
 for step in program:
-    total += (seq.index(step) - seq.index(current)) % len(seq) if step != current else 6
+    total += (seq.index(step) - seq.index(current) - 1) % 6 + 1
     current = step
 
 print(total)

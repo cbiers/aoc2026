@@ -1,18 +1,18 @@
 from sys import argv
+from collections import Counter
 
 with open("ex.txt" if argv[1:2] == ["e"] else "in.txt") as f:
-    program = list(f.readline().strip())
+    program = Counter(f.readline().strip())
 
+seq = "vbgyor"
 current = "r"
-pref = {"r" : "rvbgyo", "o" : "orvbgy", "y" : "yorvbg", "g" : "gyorvb", "b" : "bgyorv", "v" : "vbgroy"}
+pref = {c: seq[i:] + seq[:i] for i, c in enumerate(seq)}
 total = 0
 
-while len(program) > 0:
-    for p in pref[current]:
-        if p in program:
-            total += 6 - pref[current].index(p)
-            program.remove(p)
-            current = p
-            break
+while program:
+    i, p = next((i, p) for i, p in enumerate(pref[current]) if program[p])
+    total += 6 * program[p] - i
+    del program[p]
+    current = p
 
 print(total)
