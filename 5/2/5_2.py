@@ -1,43 +1,18 @@
-from sys import argv, setrecursionlimit
-
-setrecursionlimit(10000)
-
-def press_button(current, button):
-    if button == "bksp":
-        res = current[:-1]
-        if res == "":
-            return "0"
-        return res
-    elif button == "oct":
-        return oct(int(current))[2:]
-    elif button.startswith("1->"):
-        return current.replace("1", button[-1])
-    elif button.startswith("0->"):
-        return current.replace("0", button[-1])
-    elif button.startswith("*"):
-        return str(int(current) * int(button[1:]))
-    elif button.startswith("/"):
-        return str(int(current) // int(button[1:]))
-    else:
-        if current == "0":
-            current = ""
-        return current + button
-
-def press_buttons(current):
-    init_len = len(reachable)
-    new = []
-    for button in buttons:
-        res = press_button(current, button)
-        if res not in reachable and len(res) <= 4:
-            reachable.add(res)
-            new.append(res)
-    if len(reachable) > init_len:
-        for el in new:
-            press_buttons(el)
+from sys import argv
 
 buttons = ["9", "*9", "/2", "1->9", "oct", "bksp"] if argv[1:2] == ["e"] else ["/3", "1->9", "oct", "*5", "2", "0->9", "3", "bksp", "*9"]
 
-reachable = set(["0"])
-press_buttons("0")
+def press_button(n, b):
+    if b == "bksp":
+        return n // 10
+    if b == "oct":
+        return int(format(n, "o"))
+    if "->" in b:
+        return int(str(n).replace(*b.split("->")))
+    if b[0] == "*":
+        return n * int(b[1:])
+    if b[0] == "/":
+        return n // int(b[1:])
+    return n * 10 ** len(b) + int(b)
 
-print(sum(int(x) for x in reachable))
+print(sum(sum(batch) for reachable in [{0}] if (pending := {0}) for batch in iter(lambda: pending, set()) if not reachable.update(batch) and (pending := {r for n in batch for b in buttons if (r := press_button(n, b)) <= 9999} - reachable) is not None))
