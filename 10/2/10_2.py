@@ -1,94 +1,49 @@
-from sys import argv
-from heapq import heappop, heappush
 from collections import deque
+from heapq import heappop, heappush
+from math import inf, prod
+from re import split
+from sys import argv
 
-def broadcast_dijkstra(region, starts, ends):
-    directions = ((-1, 0), (1, 0), (0, -1), (0, 1))
-    moves, distances = [], []
+DIRECTIONS = ((-1, 0), (1, 0), (0, -1), (0, 1))
 
-    for maze, end in zip(region, ends):
-        paths = {pos for pos, tile in maze.items() if tile != "#"}
+def maze_data(text):
+    tiles = {(x, y): tile for y, row in enumerate(text.splitlines()) for x, tile in enumerate(row) if tile in ".@S"}
+    start, = (pos for pos, tile in tiles.items() if tile == "@")
+    goal, = (pos for pos, tile in tiles.items() if tile == "S")
+    moves = {(x, y): tuple(target if (target := (x + dx, y + dy)) in tiles else (x, y) for dx, dy in DIRECTIONS) for x, y in tiles}
+    distance = {goal: 0}
+    queue = deque([goal])
+    while queue:
+        pos = queue.popleft()
+        for neighbor in moves[pos]:
+            if neighbor not in distance:
+                distance[neighbor] = distance[pos] + 1
+                queue.append(neighbor)
+    return start, goal, moves, distance
 
-        # Index each tile's destinations by broadcast direction.
-        steps = {}
-        for x, y in paths:
-            targets = ((x + dx, y + dy) for dx, dy in directions)
-            steps[x, y] = tuple(
-                target if target in paths else (x, y) for target in targets
-            )
-        moves.append(steps)
-
-        # One BFS from the shelter gives distances for the whole maze.
-        dist = {end: 0}
-        queue = deque([end])
-        while queue:
-            pos = queue.popleft()
-            for neighbor in steps[pos]:
-                if neighbor not in dist:
-                    dist[neighbor] = dist[pos] + 1
-                    queue.append(neighbor)
-        distances.append(dist)
-
+def broadcast_cost(region):
+    start, goal, moves, distances = zip(*map(maze_data, split(r"\n{2,}", region)))
     def remaining(state):
         return max(dist[pos] for dist, pos in zip(distances, state))
-
-    start, goal = tuple(starts), tuple(ends)
     best = {start: 0}
     heap = [(remaining(start), 0, start)]
-
     while heap:
         _, cost, state = heappop(heap)
         if cost != best[state]:
             continue
         if state == goal:
             return cost
-
         next_cost = cost + 1
-        for direction in range(len(directions)):
-            next_state = tuple(
-                steps[pos][direction] for steps, pos in zip(moves, state)
-            )
-            if next_cost < best.get(next_state, float("inf")):
+        destinations = (steps[pos] for steps, pos in zip(moves, state))
+        for next_state in zip(*destinations):
+            if next_cost < best.get(next_state, inf):
                 best[next_state] = next_cost
                 priority = next_cost + remaining(next_state)
                 heappush(heap, (priority, next_cost, next_state))
-
     raise ValueError("No broadcast sequence reaches all shelters")
 
 with open("ex.txt" if argv[1:2] == ["e"] else "in.txt") as f:
-    regions = []
-    labyrinths = []
-    labyrinth = {}
-    x, y = 0, 0
-    for line in f:
-        line = line.strip()
-        if line and line[0] == "-":
-            regions.append(labyrinths)
-            labyrinths = []
-        elif line:
-            for x, tile in enumerate(line):
-                labyrinth[(x, y)] = tile
-            y += 1
-        else:
-            if labyrinth:
-                labyrinths.append(labyrinth)
-                labyrinth = {}
-                x, y = 0, 0
-    if labyrinth:
-        labyrinths.append(labyrinth)
-    if labyrinths:
-        regions.append(labyrinths)
+    text = "\n".join(line.strip() for line in f)
 
-res = 1
-
-for region in regions:
-    sum = 0
-    starts = []
-    ends = []
-    for la in region:
-        start = min(pos for pos, tile in la.items() if tile == "@")
-        end = min(pos for pos, tile in la.items() if tile == "S")
-        starts.append(start)
-        ends.append(end)
-    res *= broadcast_dijkstra(region, starts, ends)
-print(res)
+regions = (block.strip() for block in split(r"(?m)^-.*$", text) if block.strip())
+print(prod(map(broadcast_cost, regions)))
