@@ -1,49 +1,120 @@
-from collections import deque
-from heapq import heappop, heappush
-from math import inf, prod
-from re import split
 from sys import argv
 
-DIRECTIONS = ((-1, 0), (1, 0), (0, -1), (0, 1))
+class Interval_List:
+    def __init__(self):
+        self.intervals = []
 
-def maze_data(text):
-    tiles = {(x, y): tile for y, row in enumerate(text.splitlines()) for x, tile in enumerate(row) if tile in ".@S"}
-    start, = (pos for pos, tile in tiles.items() if tile == "@")
-    goal, = (pos for pos, tile in tiles.items() if tile == "S")
-    moves = {(x, y): tuple(target if (target := (x + dx, y + dy)) in tiles else (x, y) for dx, dy in DIRECTIONS) for x, y in tiles}
-    distance = {goal: 0}
-    queue = deque([goal])
-    while queue:
-        pos = queue.popleft()
-        for neighbor in moves[pos]:
-            if neighbor not in distance:
-                distance[neighbor] = distance[pos] + 1
-                queue.append(neighbor)
-    return start, goal, moves, distance
+    def add_interval(self, start, end):
+        self.intervals.append((start, end))
 
-def broadcast_cost(region):
-    start, goal, moves, distances = zip(*map(maze_data, split(r"\n{2,}", region)))
-    def remaining(state):
-        return max(dist[pos] for dist, pos in zip(distances, state))
-    best = {start: 0}
-    heap = [(remaining(start), 0, start)]
-    while heap:
-        _, cost, state = heappop(heap)
-        if cost != best[state]:
-            continue
-        if state == goal:
-            return cost
-        next_cost = cost + 1
-        destinations = (steps[pos] for steps, pos in zip(moves, state))
-        for next_state in zip(*destinations):
-            if next_cost < best.get(next_state, inf):
-                best[next_state] = next_cost
-                priority = next_cost + remaining(next_state)
-                heappush(heap, (priority, next_cost, next_state))
-    raise ValueError("No broadcast sequence reaches all shelters")
+    def get_intervals(self):
+        return self.intervals
+
+    def merge_intervals(self):
+        if not self.intervals:
+            return
+        self.intervals.sort()
+        merged = [self.intervals[0]]
+        for current in self.intervals[1:]:
+            last = merged[-1]
+            if current[0] <= last[1] + 1:
+                merged[-1] = (last[0], max(last[1], current[1]))
+            else:
+                merged.append(current)
+        self.intervals = merged
+
+    def add_value_to_intervals(self, value):
+        self.intervals = [(start + value, end + value) for start, end in self.intervals]
+
+    def subtract_value_from_intervals(self, value):
+        self.intervals = [(start - value, end - value) for start, end in self.intervals]
+
+    def get_condition_intervals(self, cond, cond_val):
+        if cond == "<":
+            return [
+                (start, min(end, cond_val - 1))
+                for start, end in self.intervals
+                if start < cond_val
+            ]
+        elif cond == ">":
+            return [
+                (max(start, cond_val + 1), end)
+                for start, end in self.intervals
+                if end > cond_val
+            ]
+        return self.intervals
+
+    def reflect_intervals(self, value):
+        self.intervals = [
+            (value - end, value - start)
+            for start, end in self.intervals
+        ]
+
+    def count(self):
+        return sum(end - start + 1 for start, end in self.intervals)
+
+def evaluate_backwards(instructions, interval_list):
+    for instr in reversed(instructions):
+        new_results = Interval_List()
+
+        for start, end in interval_list.get_intervals():
+            value = instr["val"]
+
+            if instr["op"] == "+":
+                lo, hi = start - value, end - value
+            else:
+                lo, hi = value - end, value - start
+
+            if "cond" not in instr:
+                new_results.add_interval(lo, hi)
+                continue
+
+            limit = instr["cond_val"]
+
+            if instr["cond"] == "<":
+                # Instruction executed
+                hi = min(hi, limit - 1)
+
+                # Instruction skipped
+                start = max(start, limit)
+
+            elif instr["cond"] == ">":
+                # Instruction executed
+                lo = max(lo, limit + 1)
+
+                # Instruction skipped
+                end = min(end, limit)
+
+            if lo <= hi:
+                new_results.add_interval(lo, hi)
+
+            if start <= end:
+                new_results.add_interval(start, end)
+
+        new_results.merge_intervals()
+        interval_list = new_results
+
+    return interval_list
 
 with open("ex.txt" if argv[1:2] == ["e"] else "in.txt") as f:
-    text = "\n".join(line.strip() for line in f)
+    instructions = []
+    for line in f:
+        parts = line.strip().split()
+        instructions.append({})
+        if parts[3] == "+":
+            instructions[-1]["op"] = "+"
+            instructions[-1]["val"] = int(parts[4])
+        elif parts[3] == "-":
+            instructions[-1]["op"] = "-"
+            instructions[-1]["val"] = int(parts[2])
+        if len(parts) > 5:
+            if parts[7] == "<":
+                instructions[-1]["cond"] = "<"
+                instructions[-1]["cond_val"] = int(parts[8])
+            elif parts[7] == ">":
+                instructions[-1]["cond"] = ">"
+                instructions[-1]["cond_val"] = int(parts[8])
 
-regions = (block.strip() for block in split(r"(?m)^-.*$", text) if block.strip())
-print(prod(map(broadcast_cost, regions)))
+interval_list = Interval_List()
+interval_list.add_interval(2026, 2026)
+print(evaluate_backwards(instructions, interval_list).count())
